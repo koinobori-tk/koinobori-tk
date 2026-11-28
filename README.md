@@ -14,3 +14,8 @@ Here are some ideas to get you started:
 - 😄 Pronouns: ...
 - ⚡ Fun fact: ...
 -->
+
+## 持ち物チェック（index.html）
+
+キャンプ・釣りなど、自由に作れる持ち物テンプレートからチェックリストを作るアプリ。
+`index.html` をブラウザで開くだけで動きます（データはブラウザ内に保存）。
