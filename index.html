@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d5b">
+<title>持ち物チェック</title>
+<style>
+  :root {
+    --bg: #f5f5f0; --card: #ffffff; --text: #1f2a24; --muted: #6b766f;
+    --line: #e2e4de; --accent: #2f7d5b; --accent-soft: #e3f1ea; --danger: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141816; --card: #1e2421; --text: #e8ece9; --muted: #98a39c;
+      --line: #2e3631; --accent: #5cc193; --accent-soft: #23362d; --danger: #ef6f62;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
+    display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { flex: 1; margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 96px; }
+  h2 { font-size: 14px; color: var(--muted); margin: 24px 0 8px; font-weight: 600; }
+  h2:first-child { margin-top: 4px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .btn {
+    border: none; background: var(--accent); color: #fff; border-radius: 10px;
+    padding: 10px 14px; font-weight: 600;
+  }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
+  .icon-btn { border: none; background: none; font-size: 20px; padding: 6px 8px; border-radius: 8px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px;
+  }
+  .card.tap { cursor: pointer; }
+  .card .emoji { font-size: 28px; width: 36px; text-align: center; }
+  .card .body { flex: 1; min-width: 0; }
+  .card .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; background: var(--accent); transition: width .2s; }
+  .empty { color: var(--muted); text-align: center; padding: 20px; font-size: 14px; }
+  .fab {
+    position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
+    border-radius: 999px; padding: 14px 20px; box-shadow: 0 4px 14px rgba(0,0,0,.2);
+  }
+  .group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 14px; overflow: hidden; }
+  .group-head { padding: 10px 14px; font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: none; }
+  .row.check { cursor: pointer; user-select: none; }
+  .row .name { flex: 1; min-width: 0; word-break: break-all; }
+  .row.done .name { color: var(--muted); text-decoration: line-through; }
+  .box {
+    width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); flex: none;
+    display: grid; place-items: center; color: #fff; font-size: 15px;
+  }
+  .row.done .box { background: var(--accent); border-color: var(--accent); }
+  .progress-big { font-size: 28px; font-weight: 700; }
+  .progress-big small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .done-banner { background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 12px; text-align: center; font-weight: 700; margin-bottom: 14px; }
+  input[type=text], select {
+    font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; width: 100%; min-width: 0;
+  }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .inline { display: flex; gap: 8px; }
+  .inline > input { flex: 1; }
+  .emoji-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .emoji-pick button { font-size: 22px; width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+  .emoji-pick button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .filter { display: flex; gap: 6px; margin-bottom: 14px; }
+  .filter button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .filter button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  dialog { border: none; border-radius: 16px; background: var(--card); color: var(--text); padding: 20px; width: min(92vw, 400px); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  .menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 12px 4px; font-size: 16px; border-bottom: 1px solid var(--line); }
+  .menu button:last-child { border-bottom: none; }
+  .menu button.danger { color: var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <button class="icon-btn" id="back" hidden aria-label="戻る">←</button>
+  <h1 id="title">持ち物チェック</h1>
+  <button class="icon-btn" id="more" hidden aria-label="メニュー">⋯</button>
+</header>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+const STORAGE_KEY = 'mochimono-check-v1';
+const EMOJIS = ['🏕️','🎣','🏖️','⛷️','🧳','✈️','🚗','🏔️','🚴','⚽','🎒','👶','🐶','💼','🎪','📦'];
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+const SAMPLE = () => ({
+  templates: [
+    { id: uid(), name: 'キャンプ', icon: '🏕️', items: [
+      ...['テント','グランドシート','ペグ・ハンマー','タープ','寝袋','マット','枕'].map(n => ({ id: uid(), name: n, category: '寝床' })),
+      ...['バーナー・ガス','クッカー','食器・カトラリー','クーラーボックス','保冷剤','食材','水','ゴミ袋'].map(n => ({ id: uid(), name: n, category: 'キッチン' })),
+      ...['ランタン','ヘッドライト','予備電池','チェア','テーブル'].map(n => ({ id: uid(), name: n, category: 'ギア' })),
+      ...['着替え','防寒着','雨具','タオル','虫除け','救急セット'].map(n => ({ id: uid(), name: n, category: '身の回り' })),
+    ]},
+    { id: uid(), name: '釣り', icon: '🎣', items: [
+      ...['ロッド','リール','ライン','仕掛け','針','オモリ','ルアー'].map(n => ({ id: uid(), name: n, category: 'タックル' })),
+      ...['エサ','バケツ','水汲みバケツ','クーラーボックス','氷','フィッシュグリップ','プライヤー','ハサミ'].map(n => ({ id: uid(), name: n, category: '道具' })),
+      ...['ライフジャケット','帽子','偏光グラス','日焼け止め','タオル','釣り券・遊漁券'].map(n => ({ id: uid(), name: n, category: '身の回り' })),
+    ]},
+  ],
+  lists: [],
+});
+
+let state = load();
+let route = { view: 'home' };
+let listFilter = 'all';
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return SAMPLE();
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const $ = s => document.querySelector(s);
+const tpl = id => state.templates.find(t => t.id === id);
+const lst = id => state.lists.find(l => l.id === id);
+
+function go(r) { route = r; listFilter = 'all'; render(); window.scrollTo(0, 0); }
+
+function groupBy(items) {
+  const map = new Map();
+  for (const it of items) {
+    const k = it.category || 'その他';
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(it);
+  }
+  return map;
+}
+function categoriesOf(items) { return [...new Set(items.map(i => i.category).filter(Boolean))]; }
+
+/* ---------- Views ---------- */
+function render() {
+  const app = $('#app');
+  $('#back').hidden = route.view === 'home';
+  $('#more').hidden = route.view === 'home' ? false : !['list', 'template'].includes(route.view);
+  if (route.view === 'home') return renderHome(app);
+  if (route.view === 'template') return renderTemplate(app);
+  if (route.view === 'list') return renderList(app);
+}
+
+function renderHome(app) {
+  $('#title').textContent = '持ち物チェック';
+  const lists = [...state.lists].sort((a, b) => b.createdAt - a.createdAt);
+  app.innerHTML = `
+    <h2>チェック中のリスト</h2>
+    ${lists.length ? lists.map(l => {
+      const done = l.items.filter(i => i.checked).length, total = l.items.length;
+      const pct = total ? Math.round(done / total * 100) : 0;
+      return `<div class="card tap" data-list="${l.id}">
+        <div class="emoji">${esc(l.icon)}</div>
+        <div class="body">
+          <div class="title">${esc(l.name)}</div>
+          <div class="sub">${done} / ${total} 完了${done === total && total ? ' ✅' : ''}</div>
+          <div class="bar"><div style="width:${pct}%"></div></div>
+        </div></div>`;
+    }).join('') : '<div class="empty">テンプレートを選んで「チェック開始」しよう</div>'}
+    <h2>テンプレート</h2>
+    ${state.templates.length ? state.templates.map(t => `
+      <div class="card">
+        <div class="emoji">${esc(t.icon)}</div>
+        <div class="body tap" data-tpl="${t.id}" style="cursor:pointer">
+          <div class="title">${esc(t.name)}</div>
+          <div class="sub">${t.items.length} アイテム ・ タップで編集</div>
+        </div>
+        <button class="btn" data-start="${t.id}">チェック開始</button>
+      </div>`).join('') : '<div class="empty">テンプレートがありません</div>'}
+    <button class="btn fab" id="newTpl">＋ テンプレート作成</button>`;
+
+  app.querySelectorAll('[data-list]').forEach(el => el.onclick = () => go({ view: 'list', id: el.dataset.list }));
+  app.querySelectorAll('[data-tpl]').forEach(el => el.onclick = () => go({ view: 'template', id: el.dataset.tpl }));
+  app.querySelectorAll('[data-start]').forEach(el => el.onclick = () => startList(el.dataset.start));
+  $('#newTpl').onclick = () => {
+    const t = { id: uid(), name: '新しいテンプレート', icon: '🎒', items: [] };
+    state.templates.push(t); save();
+    go({ view: 'template', id: t.id, isNew: true });
+  };
+}
+
+function startList(tid) {
+  const t = tpl(tid);
+  const d = new Date();
+  const l = {
+    id: uid(), templateId: t.id, icon: t.icon, createdAt: Date.now(),
+    name: `${t.name}（${d.getMonth() + 1}/${d.getDate()}）`,
+    items: t.items.map(i => ({ id: uid(), name: i.name, category: i.category, checked: false })),
+  };
+  state.lists.push(l); save();
+  go({ view: 'list', id: l.id });
+}
+
+function renderTemplate(app) {
+  const t = tpl(route.id);
+  if (!t) return go({ view: 'home' });
+  $('#title').textContent = 'テンプレート編集';
+  const cats = categoriesOf(t.items);
+  const groups = groupBy(t.items);
+  app.innerHTML = `
+    <div class="field"><label>名前</label><input type="text" id="tName" value="${esc(t.name)}"></div>
+    <div class="field"><label>アイコン</label><div class="emoji-pick">
+      ${EMOJIS.map(e => `<button data-emoji="${e}" class="${e === t.icon ? 'on' : ''}">${e}</button>`).join('')}
+    </div></div>
+    <div class="field"><label>アイテムを追加</label>
+      <div class="inline" style="margin-bottom:8px">
+        <input type="text" id="iName" placeholder="例：テント">
+      </div>
+      <div class="inline">
+        <input type="text" id="iCat" placeholder="カテゴリ（任意）" list="catList" value="${esc(route.lastCat || '')}">
+        <datalist id="catList">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <button class="btn" id="addItem">追加</button>
+      </div>
+    </div>
+    <h2>アイテム（${t.items.length}）</h2>
+    ${t.items.length ? [...groups].map(([cat, items]) => `
+      <div class="group"><div class="group-head"><span>${esc(cat)}</span><span>${items.length}</span></div>
+        ${items.map(i => `<div class="row">
+          <span class="name">${esc(i.name)}</span>
+          <button class="icon-btn" data-edit="${i.id}" aria-label="編集">✏️</button>
+          <button class="icon-btn" data-del="${i.id}" aria-label="削除">🗑️</button>
+        </div>`).join('')}
+      </div>`).join('') : '<div class="empty">まだアイテムがありません</div>'}
+    <div class="toolbar" style="margin-top:20px">
+      <button class="btn" id="startFromEdit">このテンプレでチェック開始</button>
+    </div>`;
+
+  const nameEl = $('#tName');
+  nameEl.oninput = () => { t.name = nameEl.value.trim() || '無題'; save(); };
+  if (route.isNew) { nameEl.select(); nameEl.focus(); route.isNew = false; }
+  app.querySelectorAll('[data-emoji]').forEach(b => b.onclick = () => { t.icon = b.dataset.emoji; save(); render(); });
+
+  const add = () => {
+    const name = $('#iName').value.trim();
+    if (!name) return;
+    const category = $('#iCat').value.trim();
+    // カンマ・読点区切りで一括追加
+    name.split(/[,、]/).map(s => s.trim()).filter(Boolean)
+      .forEach(n => t.items.push({ id: uid(), name: n, category }));
+    route.lastCat = category; save(); render();
+    $('#iName').focus();
+  };
+  $('#addItem').onclick = add;
+  $('#iName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) add(); };
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    t.items = t.items.filter(i => i.id !== b.dataset.del); save(); render();
+  });
+  app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editItemDialog(t.items.find(i => i.id === b.dataset.edit), cats));
+  $('#startFromEdit').onclick = () => startList(t.id);
+}
+
+function renderList(app) {
+  const l = lst(route.id);
+  if (!l) return go({ view: 'home' });
+  $('#title').textContent = l.name;
+  const done = l.items.filter(i => i.checked).length, total = l.items.length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const shown = l.items.filter(i => listFilter === 'all' || (listFilter === 'todo' ? !i.checked : i.checked));
+  const groups = groupBy(shown);
+  app.innerHTML = `
+    <div class="card" style="display:block">
+      <div class="progress-big">${pct}% <small>${done} / ${total}</small></div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+    </div>
+    ${total && done === total ? '<div class="done-banner">🎉 全部そろいました！いってらっしゃい！</div>' : ''}
+    <div class="filter">
+      ${[['all','すべて'],['todo','未チェック'],['done','チェック済']].map(([k, v]) =>
+        `<button data-f="${k}" class="${listFilter === k ? 'on' : ''}">${v}</button>`).join('')}
+    </div>
+    ${shown.length ? [...groups].map(([cat, items]) => `
+      <div class="group"><div class="group-head"><span>${esc(cat)}</span>
+        <span>${items.filter(i => i.checked).length}/${items.length}</span></div>
+        ${items.map(i => `<div class="row check ${i.checked ? 'done' : ''}" data-check="${i.id}">
+          <span class="box">${i.checked ? '✓' : ''}</span><span class="name">${esc(i.name)}</span>
+        </div>`).join('')}
+      </div>`).join('') : '<div class="empty">該当するアイテムはありません</div>'}
+    <div class="field"><label>このリストだけに追加（テンプレートは変わりません）</label>
+      <div class="inline"><input type="text" id="extra" placeholder="例：モバイルバッテリー"><button class="btn" id="addExtra">追加</button></div>
+    </div>`;
+
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { listFilter = b.dataset.f; render(); });
+  app.querySelectorAll('[data-check]').forEach(r => r.onclick = () => {
+    const it = l.items.find(i => i.id === r.dataset.check);
+    it.checked = !it.checked; save(); render();
+  });
+  const addExtra = () => {
+    const name = $('#extra').value.trim();
+    if (!name) return;
+    l.items.push({ id: uid(), name, category: '追加', checked: false }); save(); render();
+  };
+  $('#addExtra').onclick = addExtra;
+  $('#extra').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) addExtra(); };
+}
+
+/* ---------- Dialogs ---------- */
+const dlg = $('#dlg');
+function openDialog(html, bind) { dlg.innerHTML = html; bind(dlg); dlg.showModal(); }
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+function editItemDialog(item, cats) {
+  openDialog(`
+    <div class="field"><label>アイテム名</label><input type="text" id="eName" value="${esc(item.name)}"></div>
+    <div class="field"><label>カテゴリ</label><input type="text" id="eCat" list="eCats" value="${esc(item.category || '')}">
+      <datalist id="eCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="toolbar" style="justify-content:flex-end;margin:0">
+      <button class="btn ghost" id="eCancel">キャンセル</button><button class="btn" id="eSave">保存</button>
+    </div>`, d => {
+    d.querySelector('#eCancel').onclick = () => d.close();
+    d.querySelector('#eSave').onclick = () => {
+      item.name = d.querySelector('#eName').value.trim() || item.name;
+      item.category = d.querySelector('#eCat').value.trim();
+      save(); d.close(); render();
+    };
+  });
+}
+
+function menu(actions) {
+  openDialog(`<div class="menu">${actions.map((a, i) =>
+    `<button data-i="${i}" class="${a.danger ? 'danger' : ''}">${a.label}</button>`).join('')}</div>`, d => {
+    d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { d.close(); actions[b.dataset.i].run(); });
+  });
+}
+
+$('#back').onclick = () => go({ view: 'home' });
+$('#more').onclick = () => {
+  if (route.view === 'home') return menu([
+    { label: '📤 データを書き出す（バックアップ）', run: exportData },
+    { label: '📥 データを読み込む', run: () => $('#importFile').click() },
+  ]);
+  if (route.view === 'list') {
+    const l = lst(route.id);
+    return menu([
+      { label: '✏️ リスト名を変更', run: () => { const n = prompt('リスト名', l.name); if (n && n.trim()) { l.name = n.trim(); save(); render(); } } },
+      { label: '↺ チェックをすべて外す', run: () => { l.items.forEach(i => i.checked = false); save(); render(); } },
+      { label: '💾 このリストをテンプレートとして保存', run: () => {
+        const t = { id: uid(), name: l.name, icon: l.icon, items: l.items.map(i => ({ id: uid(), name: i.name, category: i.category })) };
+        state.templates.push(t); save(); go({ view: 'template', id: t.id });
+      } },
+      { label: '🗑️ リストを削除', danger: true, run: () => { if (confirm('このリストを削除しますか？')) { state.lists = state.lists.filter(x => x !== l); save(); go({ view: 'home' }); } } },
+    ]);
+  }
+  if (route.view === 'template') {
+    const t = tpl(route.id);
+    return menu([
+      { label: '📄 テンプレートを複製', run: () => {
+        const c = { ...t, id: uid(), name: t.name + ' のコピー', items: t.items.map(i => ({ ...i, id: uid() })) };
+        state.templates.push(c); save(); go({ view: 'template', id: c.id });
+      } },
+      { label: '🗑️ テンプレートを削除', danger: true, run: () => { if (confirm(`「${t.name}」を削除しますか？`)) { state.templates = state.templates.filter(x => x !== t); save(); go({ view: 'home' }); } } },
+    ]);
+  }
+};
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mochimono-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.templates) || !Array.isArray(data.lists)) throw new Error();
+    if (confirm('現在のデータを読み込んだデータで置き換えますか？')) { state = data; save(); go({ view: 'home' }); }
+  } catch { alert('読み込めないファイルです'); }
+  e.target.value = '';
+};
+
+render();
+</script>
+</body>
+</html>
