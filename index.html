@@ -349,12 +349,15 @@ function menu(actions) {
 $('#back').onclick = () => go({ view: 'home' });
 $('#more').onclick = () => {
   if (route.view === 'home') return menu([
+    { label: '📋 共有されたテキストから取り込む', run: importTextDialog },
     { label: '📤 データを書き出す（バックアップ）', run: exportData },
     { label: '📥 データを読み込む', run: () => $('#importFile').click() },
   ]);
   if (route.view === 'list') {
     const l = lst(route.id);
     return menu([
+      { label: '💬 未チェックの物を共有（LINE・Discord）', run: () => shareList(l, true) },
+      { label: '💬 リスト全体を共有', run: () => shareList(l, false) },
       { label: '✏️ リスト名を変更', run: () => { const n = prompt('リスト名', l.name); if (n && n.trim()) { l.name = n.trim(); save(); render(); } } },
       { label: '↺ チェックをすべて外す', run: () => { l.items.forEach(i => i.checked = false); save(); render(); } },
       { label: '💾 このリストをテンプレートとして保存', run: () => {
@@ -367,6 +370,7 @@ $('#more').onclick = () => {
   if (route.view === 'template') {
     const t = tpl(route.id);
     return menu([
+      { label: '💬 テンプレートを共有（LINE・Discord）', run: () => shareTemplate(t) },
       { label: '📄 テンプレートを複製', run: () => {
         const c = { ...t, id: uid(), name: t.name + ' のコピー', items: t.items.map(i => ({ ...i, id: uid() })) };
         state.templates.push(c); save(); go({ view: 'template', id: c.id });
@@ -375,6 +379,97 @@ $('#more').onclick = () => {
     ]);
   }
 };
+
+/* ---------- Share (LINE / Discord etc.) ---------- */
+// 人が読めるテキスト形式。受け取った側はこのテキストを貼り付けるだけで取り込める。
+function toShareText(name, icon, items, withCheck) {
+  const lines = [`${icon} ${name}`];
+  for (const [cat, its] of groupBy(items)) {
+    lines.push(`【${cat}】`);
+    its.forEach(i => lines.push(`${withCheck && i.checked ? '✅' : '・'}${i.name}`));
+  }
+  return lines.join('\n');
+}
+function b64url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function fromB64url(s) {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+function shareLink(t) {
+  if (!/^https?:/.test(location.protocol)) return '';
+  const data = { n: t.name, i: t.icon, x: t.items.map(i => [i.name, i.category || '']) };
+  return location.href.split('#')[0] + '#t=' + b64url(JSON.stringify(data));
+}
+async function shareText(title, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); alert('コピーしました。LINEやDiscordに貼り付けてください。'); }
+  catch { prompt('このテキストをコピーして貼り付けてください', text); }
+}
+function shareTemplate(t) {
+  const link = shareLink(t);
+  const text = toShareText(t.name, t.icon, t.items, false) +
+    (link ? `\n\n▼アプリに取り込む\n${link}` : '\n\n（持ち物チェックアプリの「テキストから取り込む」に貼り付けると使えます）');
+  shareText(`${t.name}の持ち物`, text);
+}
+function shareList(l, onlyTodo) {
+  const items = onlyTodo ? l.items.filter(i => !i.checked) : l.items;
+  const done = l.items.filter(i => i.checked).length;
+  const head = onlyTodo ? `まだ準備できてない物（${items.length}個）` : `進み具合 ${done}/${l.items.length}`;
+  shareText(l.name, `${head}\n` + toShareText(l.name, l.icon, items, !onlyTodo));
+}
+function parseShareText(text) {
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  let name = '', icon = '🎒', category = '';
+  const items = [];
+  for (const line of lines) {
+    if (/^▼|^https?:|^（|^進み具合|^まだ準備/.test(line)) continue;
+    const cat = line.match(/^【(.+)】$/);
+    if (cat) { category = cat[1]; continue; }
+    const it = line.match(/^(?:・|✅|-|\*|□|☐|☑|✓)\s*(.+)$/);
+    if (it) { items.push({ id: uid(), name: it[1], category }); continue; }
+    if (!name) {
+      const m = line.match(/^(\p{Extended_Pictographic}️?)\s*(.+)$/u);
+      if (m) { icon = m[1]; name = m[2]; } else name = line;
+    } else items.push({ id: uid(), name: line, category });
+  }
+  return { id: uid(), name: name || '取り込んだテンプレート', icon, items };
+}
+function importTextDialog() {
+  openDialog(`
+    <div class="field"><label>LINEやDiscordで受け取った持ち物リストを貼り付け</label>
+      <textarea id="pasteText" rows="10" style="width:100%;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px"
+        placeholder="🏕️ キャンプ&#10;【寝床】&#10;・テント&#10;・寝袋"></textarea></div>
+    <div class="toolbar" style="justify-content:flex-end;margin:0">
+      <button class="btn ghost" id="pCancel">キャンセル</button><button class="btn" id="pOk">取り込む</button>
+    </div>`, d => {
+    d.querySelector('#pCancel').onclick = () => d.close();
+    d.querySelector('#pOk').onclick = () => {
+      const t = parseShareText(d.querySelector('#pasteText').value);
+      if (!t.items.length) return alert('アイテムが見つかりませんでした');
+      state.templates.push(t); save(); d.close(); go({ view: 'template', id: t.id });
+    };
+  });
+}
+function checkIncomingLink() {
+  const m = location.hash.match(/^#t=(.+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const d = JSON.parse(fromB64url(m[1]));
+    const t = { id: uid(), name: String(d.n), icon: String(d.i || '🎒'),
+      items: d.x.map(([n, c]) => ({ id: uid(), name: String(n), category: String(c || '') })) };
+    if (confirm(`共有されたテンプレート「${t.name}」（${t.items.length}アイテム）を追加しますか？`)) {
+      state.templates.push(t); save(); go({ view: 'template', id: t.id });
+    }
+  } catch { alert('共有リンクを読み込めませんでした'); }
+}
 
 function exportData() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -396,6 +491,7 @@ $('#importFile').onchange = async e => {
 };
 
 render();
+checkIncomingLink();
 </script>
 </body>
 </html>
